@@ -210,10 +210,39 @@ describe Timetrap do
           expect(Timetrap::Timer.active_entry.note).to eq 'revised note'
         end
 
-        it "keeps similarly named words and aliases after -- in the note" do
+        it "preserves separators and aliases after the note has started" do
           invoke 'edit --in=8am --input -- --in --out'
           expect(Timetrap::Timer.active_entry.start).to eq local_time('8am')
-          expect(Timetrap::Timer.active_entry.note).to eq '--input --in --out'
+          expect(Timetrap::Timer.active_entry.note).to eq '--input -- --in --out'
+        end
+
+        it "keeps -- between words when editing the start time" do
+          invoke 'edit --in 9am fix -- bug'
+          expect(Timetrap::Timer.active_entry.start).to eq local_time('9am')
+          expect(Timetrap::Timer.active_entry.note).to eq 'fix -- bug'
+        end
+
+        it "treats --out after note text as literal even with a valid time" do
+          entry = Timetrap::Timer.active_entry
+          invoke "edit --id #{entry.id} fixed --out now"
+          expect(entry.refresh.end).to be_nil
+          expect(entry.note).to eq 'fixed --out now'
+        end
+
+        it "accepts a note starting with a literal alias after --" do
+          entry = Timetrap::Timer.active_entry
+          invoke 'edit --in 9am -- --out 5pm'
+          expect(entry.refresh.start).to eq local_time('9am')
+          expect(entry.end).to be_nil
+          expect(entry.note).to eq '--out 5pm'
+        end
+
+        it "leaves the start alone for a literal leading --in" do
+          entry = Timetrap::Timer.active_entry
+          original = entry.start
+          invoke 'edit -- --in tomorrow code'
+          expect(entry.refresh.start).to eq original
+          expect(entry.note).to eq '--in tomorrow code'
         end
 
         it "does not take time aliases from notes on other commands" do

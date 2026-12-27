@@ -500,20 +500,18 @@ COMMAND is one of:
       return unless args.unused.any? { |word| EDIT_TIME_ALIASES.key?(word.partition('=').first) }
 
       words = args.unused.dup
-      notes = []
+      # Once the note starts, even a time-looking phrase such as
+      # "fixed --out now" is part of the note.
       until words.empty?
-        word = words.shift
-        break if word == '--'
-        name, value = word.split('=', 2)
+        name, value = words.first.split('=', 2)
         flag = EDIT_TIME_ALIASES[name]
-        unless flag
-          notes << word
-          next
-        end
+        break unless flag
         raise ArgumentError, "Time specified twice for #{name}" if args[flag]
+        words.shift
         args[flag] = edit_time_value(name, value || words.shift, words)
       end
-      args.unused = notes + words
+      words.shift if words.first == '--'
+      args.unused = words
     end
 
     def edit_time_value(name, value, words)
