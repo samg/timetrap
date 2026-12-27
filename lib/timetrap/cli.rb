@@ -66,8 +66,8 @@ COMMAND is one of:
     entry. Defaults to the last entry to be checked out of if no entry is active.
     usage: t edit [--id ID] [--start TIME] [--end TIME] [--append] [NOTES]
     -i, --id <id:i>           Alter entry with id <id> instead of the running entry
-    -s, --start <time:qs>     Change the start time to <time>
-    -e, --end <time:qs>       Change the end time to <time>
+    -s, --start <time:qs>     Change the start time to <time> (also --in)
+    -e, --end <time:qs>       Change the end time to <time> (also --out)
     -z, --append              Append to the current note instead of replacing it
                                 the delimiter between appended notes is
                                 configurable (see configure)
@@ -218,6 +218,7 @@ COMMAND is one of:
     end
 
     def edit
+      extract_edit_time_aliases
       entry = case
               when args['-i']
                 warn "Editing entry with id #{args['-i'].inspect}"
@@ -236,8 +237,11 @@ COMMAND is one of:
       end
       warn ""
 
-      entry.update :start => args['-s'] if args['-s'] =~ /.+/
-      entry.update :end => args['-e'] if args['-e'] =~ /.+/
+      # Let both time setters run before saving either change.
+      times = {}
+      times[:start] = args['-s'] if args['-s'] =~ /.+/
+      times[:end] = args['-e'] if args['-e'] =~ /.+/
+      entry.update times unless times.empty?
 
       # update sheet
       if args['-m'] =~ /.+/
@@ -487,6 +491,47 @@ COMMAND is one of:
     end
 
     private
+
+    EDIT_TIME_ALIASES = { '--in' => '-s', '--out' => '-e' }.freeze
+
+    # The Getopt grammar is shared by all commands. Only edit should
+    # interpret these words as options instead of part of a note.
+    def extract_edit_time_aliases
+      return unless args.unused.any? { |word| EDIT_TIME_ALIASES.key?(word.partition('=').first) }
+
+      words = args.unused.dup
+      notes = []
+      until words.empty?
+        word = words.shift
+        break if word == '--'
+        name, value = word.split('=', 2)
+        flag = EDIT_TIME_ALIASES[name]
+        unless flag
+          notes << word
+          next
+        end
+        raise ArgumentError, "Time specified twice for #{name}" if args[flag]
+        args[flag] = edit_time_value(name, value || words.shift, words)
+      end
+      args.unused = notes + words
+    end
+
+    def edit_time_value(name, value, words)
+      # ARGV preserves spaces, but command strings (including the
+      # configured default command) leave quoted values split into words.
+      if value && value.start_with?('"', "'")
+        quote = value[0]
+        until value.length > 1 && value.end_with?(quote)
+          raise ArgumentError, "Unclosed quote for #{name}" if words.empty?
+          value = "#{value} #{words.shift}"
+        end
+        value = value[1...-1]
+      end
+      if value.to_s.strip.empty? || value.start_with?('--')
+        raise ArgumentError, "Missing time for #{name}"
+      end
+      value
+    end
 
     def note_blank?(note)
       note.inspect.to_s.gsub('"', '').strip.size.zero?
