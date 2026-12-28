@@ -185,6 +185,88 @@ describe Timetrap do
           expect(entry.refresh.note).to eq 'running entry'
         end
 
+        it "uses --in and --out for times without replacing the note" do
+          entry = Timetrap::Timer.active_entry
+          invoke ['-ARGV', ['edit', '--in', 'yesterday 9am', '--out', 'yesterday 5pm']]
+          expect(entry.refresh.start).to eq Chronic.parse('yesterday 9am')
+          expect(entry.end).to eq Chronic.parse('yesterday 5pm')
+          expect(entry.note).to eq 'running entry'
+        end
+
+        it "mixes an alias with a standard flag on an abbreviated edit by id" do
+          entry = Timetrap::Timer.active_entry
+          Timetrap::Timer.stop(Timetrap::Timer.current_sheet)
+          Timetrap::Timer.start 'next entry', nil
+          invoke "e -i #{entry.id} --start 9am --out 10am -z extra notes"
+          expect(entry.refresh.start).to eq local_time('9am')
+          expect(entry.end).to eq local_time('10am')
+          expect(entry.note).to eq 'running entry extra notes'
+          expect(Timetrap::Timer.active_entry.note).to eq 'next entry'
+        end
+
+        it "accepts a quoted --in time in command strings" do
+          invoke 'edit --in "yesterday 4pm" revised note'
+          expect(Timetrap::Timer.active_entry.start).to eq Chronic.parse('yesterday 4pm')
+          expect(Timetrap::Timer.active_entry.note).to eq 'revised note'
+        end
+
+        it "preserves separators and aliases after the note has started" do
+          invoke 'edit --in=8am --input -- --in --out'
+          expect(Timetrap::Timer.active_entry.start).to eq local_time('8am')
+          expect(Timetrap::Timer.active_entry.note).to eq '--input -- --in --out'
+        end
+
+        it "keeps -- between words when editing the start time" do
+          invoke 'edit --in 9am fix -- bug'
+          expect(Timetrap::Timer.active_entry.start).to eq local_time('9am')
+          expect(Timetrap::Timer.active_entry.note).to eq 'fix -- bug'
+        end
+
+        it "treats --out after note text as literal even with a valid time" do
+          entry = Timetrap::Timer.active_entry
+          invoke "edit --id #{entry.id} fixed --out now"
+          expect(entry.refresh.end).to be_nil
+          expect(entry.note).to eq 'fixed --out now'
+        end
+
+        it "accepts a note starting with a literal alias after --" do
+          entry = Timetrap::Timer.active_entry
+          invoke 'edit --in 9am -- --out 5pm'
+          expect(entry.refresh.start).to eq local_time('9am')
+          expect(entry.end).to be_nil
+          expect(entry.note).to eq '--out 5pm'
+        end
+
+        it "leaves the start alone for a literal leading --in" do
+          entry = Timetrap::Timer.active_entry
+          original = entry.start
+          invoke 'edit -- --in tomorrow code'
+          expect(entry.refresh.start).to eq original
+          expect(entry.note).to eq '--in tomorrow code'
+        end
+
+        it "does not take time aliases from notes on other commands" do
+          invoke 'out'
+          invoke 'in log --in and --out'
+          expect(Timetrap::Timer.active_entry.note).to eq 'log --in and --out'
+        end
+
+        it "leaves an ordinary note with a separator alone" do
+          invoke 'edit review -- next steps'
+          expect(Timetrap::Timer.active_entry.note).to eq 'review -- next steps'
+        end
+
+        ['--in', '--out', '--out=', '--in "yesterday 9am', '--in --out 5pm', '--start 9am --in 10am',
+         '--out 10am --out 11am', '--in 9am --out nonsense'].each do |options|
+          it "leaves the entry intact for invalid time arguments #{options.inspect}" do
+            entry = Timetrap::Timer.active_entry
+            original = entry.values.dup
+            invoke "edit #{options}"
+            expect(entry.refresh.values).to eq original
+            expect($stderr.string).to match(/--in|--out|Could not parse/)
+          end
+        end
+
         it "should edit a non running entry based on id" do
           not_running = Timetrap::Timer.active_entry
           Timetrap::Timer.stop(Timetrap::Timer.current_sheet)
@@ -221,6 +303,12 @@ describe Timetrap do
 
         context "with external editor" do
           let(:note_editor_command) { 'vim' }
+
+          it "does not open the editor for a time alias" do
+            expect(Timetrap::CLI).not_to receive(:system)
+            invoke 'edit --in 9am'
+            expect(Timetrap::Timer.active_entry.note).to eq 'running entry'
+          end
 
           before do
             with_stubbed_config 'note_editor' => note_editor_command, 'append_notes_delimiter' => '//'

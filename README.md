@@ -359,6 +359,17 @@ Commands
 
   usage: ``t edit [--id ID] [--start TIME] [--end TIME] [--append] [NOTES]``
 
+  For ``edit``, ``--in`` is an alias for ``--start`` and ``--out`` is an alias for ``--end``.
+  Omit the notes to keep the current note. For example, to correct both
+  times on entry 42, run ``t edit --id 42 --in "yesterday 9am" --out "yesterday 5pm"``.
+  Specify each time once, before the note. After the first word of a note,
+  ``--in``, ``--out`` and ``--`` are kept literally.
+
+  **Compatibility:** Earlier versions treated a leading ``--in`` or ``--out``
+  as note text. These now set times, including the ``--in=TIME`` and
+  ``--out=TIME`` forms. To start a note with a literal alias, put ``--``
+  before it, as in ``t edit -- --in tomorrow code``.
+
 **in**
   Start the timer for the current timesheet. Must be called before out.  Notes
   may be specified for this period. This is exactly equivalent to
