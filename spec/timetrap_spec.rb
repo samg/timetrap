@@ -210,8 +210,34 @@ describe Timetrap do
           expect(Timetrap::Timer.active_entry.note).to eq 'revised note'
         end
 
+        ['--otu 14:00', '-X', '--in 9am --input', '--clearr', '--appendd'].each do |options|
+          it "rejects unknown edit options before changing the entry: #{options}" do
+            entry = Timetrap::Timer.active_entry
+            original = entry.values.dup
+            invoke "e -i #{entry.id} --move elsewhere #{options}"
+            expect(entry.refresh.values).to eq original
+            expect($stderr.string).to include('Unknown edit option', 'use --')
+          end
+        end
+
+        it "allows a leading dash in a note after the option terminator" do
+          invoke ['-ARGV', ['edit', '--', '--otu', '14:00']]
+          expect(Timetrap::Timer.active_entry.note).to eq '--otu 14:00'
+        end
+
+        it "does not apply known flags after the option terminator" do
+          invoke 'edit -- --clear --move elsewhere'
+          expect(Timetrap::Timer.active_entry.note).to eq '--clear --move elsewhere'
+          expect(Timetrap::Timer.active_entry.sheet).to eq 'default'
+        end
+
+        it "preserves an unknown flag after note text" do
+          invoke 'edit investigate --otu'
+          expect(Timetrap::Timer.active_entry.note).to eq 'investigate --otu'
+        end
+
         it "preserves separators and aliases after the note has started" do
-          invoke 'edit --in=8am --input -- --in --out'
+          invoke 'edit --in=8am -- --input -- --in --out'
           expect(Timetrap::Timer.active_entry.start).to eq local_time('8am')
           expect(Timetrap::Timer.active_entry.note).to eq '--input -- --in --out'
         end

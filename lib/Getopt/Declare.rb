@@ -657,6 +657,9 @@ EOS
         # --  and unused: 'foo', but an error saying flag '--foo' not defined.
         boundary = ''
         boundary = '(\s+|\Z)' if flag =~ /^(--|-|\+|\+\+)$/
+        # A long switch without a value must match the entire argument.
+        # Otherwise --clearr silently becomes --clear followed by r.
+        boundary = '(?=\s|\Z)' if flag =~ /\A--\w/ && @args.empty?
 
 	code << '
                   _args && _pos = gindex( _args, /\G[\s|\0]*' + 

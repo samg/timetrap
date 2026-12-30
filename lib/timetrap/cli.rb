@@ -64,7 +64,7 @@ COMMAND is one of:
 
   * edit - Alter an entry's note, start, or end time. Defaults to the active
     entry. Defaults to the last entry to be checked out of if no entry is active.
-    usage: t edit [--id ID] [--start TIME] [--end TIME] [--append] [NOTES]
+    usage: t edit [--id ID] [--start TIME] [--end TIME] [--append] [--] [NOTES]
     -i, --id <id:i>           Alter entry with id <id> instead of the running entry
     -s, --start <time:qs>     Change the start time to <time> (also --in)
     -e, --end <time:qs>       Change the end time to <time> (also --out)
@@ -142,6 +142,13 @@ COMMAND is one of:
   Submit bugs and feature requests to http://github.com/samg/timetrap/issues
     EOF
 
+    # Stop Getopt before it can apply a literal note such as "--clear".
+    # Keep the marker for edit to distinguish a leading alias from note text.
+    OPTION_SPEC = USAGE + <<-'EOF'
+    --                        End options before an edit note
+      { @unused << '--'; finish if @unused.first && 'edit'.start_with?(@unused.first) }
+    EOF
+
     def parse arguments
       args.parse arguments
     end
@@ -168,7 +175,7 @@ COMMAND is one of:
 
     def invoke_command_if_valid
       if args.unused.empty? && Timetrap::Config['default_command']
-        self.args = Getopt::Declare.new(USAGE.dup, Timetrap::Config['default_command'])
+        self.args = Getopt::Declare.new(OPTION_SPEC.dup, Timetrap::Config['default_command'])
       end
       command = args.unused.shift
       set_global_options
@@ -497,7 +504,7 @@ COMMAND is one of:
     # The Getopt grammar is shared by all commands. Only edit should
     # interpret these words as options instead of part of a note.
     def extract_edit_time_aliases
-      return unless args.unused.any? { |word| EDIT_TIME_ALIASES.key?(word.partition('=').first) }
+      return if args.unused.empty?
 
       words = args.unused.dup
       # Once the note starts, even a time-looking phrase such as
@@ -510,7 +517,11 @@ COMMAND is one of:
         words.shift
         args[flag] = edit_time_value(name, value || words.shift, words)
       end
-      words.shift if words.first == '--'
+      if words.first == '--'
+        words.shift
+      elsif words.first =~ /\A-./
+        raise ArgumentError, "Unknown edit option #{words.first.inspect}, use -- before a note starting with -"
+      end
       args.unused = words
     end
 

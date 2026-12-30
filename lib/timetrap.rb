@@ -20,9 +20,7 @@ module Timetrap
   DB = Sequel.sqlite DB_NAME
   # only declare cli options when run as standalone
   if %w[dev_t t timetrap].include?(File.basename($PROGRAM_NAME)) || defined?(TEST_MODE)
-    CLI.args = Getopt::Declare.new(<<-EOF)
-    #{CLI::USAGE}
-    EOF
+    CLI.args = Getopt::Declare.new(CLI::OPTION_SPEC.dup)
   end
 end
 require File.expand_path(File.join(File.dirname(__FILE__), 'timetrap', 'schema'))
