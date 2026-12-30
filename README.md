@@ -357,13 +357,18 @@ Commands
   start or end times.  Defaults to the current entry, or previously running
   entry. An ``--id`` flag can be passed with the entry's id (see display.)
 
-  usage: ``t edit [--id ID] [--start TIME] [--end TIME] [--append] [NOTES]``
+  usage: ``t edit [--id ID] [--start TIME] [--end TIME] [--append] [--] [NOTES]``
 
   For ``edit``, ``--in`` is an alias for ``--start`` and ``--out`` is an alias for ``--end``.
   Omit the notes to keep the current note. For example, to correct both
   times on entry 42, run ``t edit --id 42 --in "yesterday 9am" --out "yesterday 5pm"``.
   Specify each time once, before the note. After the first word of a note,
   ``--in``, ``--out`` and ``--`` are kept literally.
+
+  An unknown option at the start of an edit note now stops the edit before
+  any changes are saved. For example, ``t edit --otu 14:00`` leaves the entry
+  untouched. Use ``t edit -- --otu 14:00`` to store those words as a note.
+  A standalone ``--`` between words of a note stays in the note.
 
   **Compatibility:** Earlier versions treated a leading ``--in`` or ``--out``
   as note text. These now set times, including the ``--in=TIME`` and
