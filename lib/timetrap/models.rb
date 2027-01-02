@@ -52,11 +52,12 @@ module Timetrap
 
     def round time
       return nil unless time
+      increment = Timetrap::Config['round_in_seconds']
       Time.at(
-        if (r = time.to_i % Timetrap::Config['round_in_seconds']) < 450
+        if (r = time.to_i % increment) * 2 < increment
           time.to_i - r
         else
-          time.to_i + (Timetrap::Config['round_in_seconds'] - r)
+          time.to_i + (increment - r)
         end
       )
     end
