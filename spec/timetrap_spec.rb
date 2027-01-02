@@ -1813,6 +1813,20 @@ END:VCALENDAR
           end
         end
 
+        it "should round to the nearest increment when round_in_seconds is changed" do
+          {
+            300  => { 149 => 0, 150 => 300, 290 => 300 },
+            900  => { 449 => 0, 450 => 900 },
+            3600 => { 500 => 0, 1799 => 0, 1800 => 3600 }
+          }.each do |increment, examples|
+            with_stubbed_config('round_in_seconds' => increment) do
+              examples.each do |seconds, expected|
+                expect(@entry.round(Time.at(seconds))).to eq Time.at(expected)
+              end
+            end
+          end
+        end
+
         it "should not round nil times" do
           @entry.start = nil
           expect(@entry.rounded_start).to be_nil
